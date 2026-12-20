@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minha Biblioteca</title>
+    <script src="../guard.js"></script>
+    <link rel="stylesheet" href="bl.css">
+</head>
+<style>
+        /* ===== Barra de navegação ===== */
+        .hotbar-container {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            padding: 10px;
+            background-color: rgba(0, 0, 0, 0.8);
+            border: 2px solid #fff;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            max-width: 90%;
+            overflow-x: auto;
+        }
+        .hotbar-item {
+            width: 40px;
+            height: 40px;
+            background-color: #333;
+            border: 2px solid #888;
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            font-family: sans-serif;
+            cursor: pointer;
+            transition: 0.2s;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+        .hotbar-item:hover {
+            background-color: #3498db;
+            border-color: #fff;
+            transform: scale(1.1) translateY(-5px);
+        }
+        .hotbar-item:focus { outline: 3px solid #7c3aed; outline-offset: 2px; } /* controle remoto da TV */
+        .hotbar-item:nth-child(1) { background-image: url('../pngs//minicap/inicio.png'); }
+        .hotbar-item:nth-child(2) { background-image: url('../pngs//minicap/livro.png'); }
+        .hotbar-item:nth-child(3) { background-image: url('../pngs//minicap/lupa.png'); }
+        .hotbar-item:nth-child(4) { background-image: url('../pngs//minicap/info.png'); }
+        .hotbar-item:nth-child(5) { background-image: url('../pngs/minicap/sair.png'); }
+    </style>
+<body>
+
+    <div class="cards-container"></div> 
+
+    <div class="hotbar-container">
+        <div class="hotbar-item" title="Início" id="home"></div>
+        <div class="hotbar-item" title="Biblioteca" id="vazio"></div>
+        <div class="hotbar-item" title="Pesquisa" id="pqs"></div>
+        <div class="hotbar-item" title="Informação" id="info"></div>
+        <div class="hotbar-item" title="Sair" id="sair"></div>
+    </div>
+
+<script>
+
+    // ===== Ação dos botões =====
+    // >>> AJUSTE AQUI: nomes das suas páginas (mesma pasta base/) <<<
+    const ROTAS = ['p1.html', 'bl.html', 'bar.html', 'info.html']; // casa, biblioteca, pesquisa, informação
+    // O 5º botão é sempre "sair".
+
+    document.querySelectorAll('.hotbar-item').forEach((el, i) => {
+        el.setAttribute('role', 'button');
+        el.setAttribute('tabindex', '0'); // permite escolher com o controle remoto da TV
+        const agir = () => {
+            if (i === 4) { // sair: invalida o token no servidor e volta ao login
+                if (window.DAWN) { DAWN.sair(); }
+                else { sessionStorage.clear(); location.href = '../index.html'; }
+                return;
+            }
+            if (ROTAS[i]) location.href = ROTAS[i];
+        };
+        el.addEventListener('click', agir);
+        el.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); agir(); }
+        });
+    });
+
+// ==================== Carregar os cards ====================
+async function carregarCards() {
+    const container = document.querySelector('.cards-container');
+    
+    try {
+        const resposta = await fetch('../database/dados.json');
+        if (!resposta.ok) throw new Error("Arquivo não encontrado");
+        
+        const dados = await resposta.json();
+        container.innerHTML = "";
+        
+        dados.forEach(item => {
+            const cardhtml = `
+                <div class="card" data-href="${item.href}">
+                    <div class="box-item" style="background-image: url('${item.foto}');"></div>
+                    <p class="box-title">${item.titulo}</p>
+                </div>
+            `;
+            container.innerHTML += cardhtml;
+        });
+    } catch (erro) {
+        console.error("Erro ao carregar cards:", erro);
+        container.innerHTML = "<p style='color:white;'>Erro ao carregar dados.</p>";
+    }
+}
+
+// ==================== Clique nos cards ====================
+function inicializarCards() {
+    document.addEventListener('click', (e) => {
+        const card = e.target.closest('.card');
+        if (card) {
+            const href = card.getAttribute('data-href');
+            if (href) {
+                window.location.href = href;
+            }
+        }
+    });
+}
+
+// ==================== Inicialização Geral ====================
+document.addEventListener('DOMContentLoaded', () => {
+    carregarCards();
+    inicializarCards();
+});
+</script>
+</body>
+</html>
