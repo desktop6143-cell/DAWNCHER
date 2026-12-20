@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultra Cinematic Player</title>
+    <!-- Ajuste o caminho se este arquivo não estiver dentro de base/ -->
+    <script src="../guard.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            overflow: hidden;
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+        .main-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .video-container {
+            width: 100%;
+            height: 100%;
+            background: #000;
+            position: relative;
+        }
+        iframe, video {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: #000;
+        }
+        video { display: none; }
+        /* barra de controles própria (sem escurecer a tela inteira) */
+        .bar {
+            position: absolute; left: 0; right: 0; bottom: 0;
+            display: none; align-items: center; gap: 6px;
+            padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+            background: rgba(0,0,0,0.55);
+            z-index: 10; transition: opacity 0.25s ease; opacity: 0; pointer-events: none;
+        }
+        .modo-video .bar { display: flex; }
+        .main-wrapper.show-controls .bar { opacity: 1; pointer-events: auto; }
+        .bar button {
+            background: none; border: 0; color: #fff; font-size: 20px;
+            min-width: 44px; height: 44px; border-radius: 10px; cursor: pointer;
+        }
+        .bar button:focus { outline: 3px solid #fff; }
+        .bar input[type=range] { flex: 1; accent-color: #d4a64a; min-width: 60px; }
+        .bar .tempo { font-size: 13px; color: #fff; min-width: 96px; text-align: center; }
+        .floating-controls {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 20px 20px 40px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, transparent 100%);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            transition: opacity 0.4s ease;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .main-wrapper.show-controls .floating-controls {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .back-circle {
+            width: 48px;
+            height: 48px;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: white;
+            transition: all 0.2s ease;
+        }
+        .back-circle:active {
+            transform: scale(0.9);
+            background: rgba(255, 255, 255, 0.25);
+        }
+        .video-info h2 {
+            font-size: 1.15rem;
+            font-weight: 500;
+            color: white;
+            text-shadow: 0 2px 15px rgba(0,0,0,0.9);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 80vw;
+        }
+        .error-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #ff6b6b;
+            text-align: center;
+            display: none;
+        }
+        .toast {
+            position: absolute;
+            left: 50%;
+            bottom: 80px;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.75);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            z-index: 20;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            pointer-events: none;
+        }
+        .toast.on { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div class="main-wrapper" id="wrapper">
+        <div class="floating-controls" id="controls">
+            <div class="back-circle" id="back-btn">
+                <svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </div>
+            <div class="video-info">
+                <h2 id="video-title">Carregando...</h2>
+            </div>
+        </div>
+
+        <div class="video-container">
+            <iframe id="video-frame" src="about:blank" allowfullscreen allow="autoplay; encrypted-media; fullscreen"></iframe>
+            <video id="video-el" playsinline preload="metadata"></video>
+            <div class="bar" id="bar">
+                <button id="b-pp" aria-label="Play/Pause">&#9654;</button>
+                <button id="b-back10" aria-label="Voltar 10 segundos">&#9194;</button>
+                <input type="range" id="b-seek" min="0" max="1000" value="0">
+                <button id="b-fwd10" aria-label="Avançar 10 segundos">&#9193;</button>
+                <span class="tempo" id="b-tempo">0:00 / 0:00</span>
+                <button id="b-fs" aria-label="Tela cheia">&#9974;</button>
+            </div>
+            <div class="error-message" id="error-msg"><h2>URL do vídeo não encontrada</h2></div>
+            <div class="toast" id="toast"></div>
+        </div>
+    </div>
+
+<script>
+// ==================== CONFIGURAÇÕES ====================
+// guard.js já validou a sessão e criou window.DAWN (API_URL, token, chamar)
+const D = window.DAWN || {};
+const token = D.token;
+
+const safeDecode = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+const params = new URLSearchParams(window.location.search);
+const videoUrl = params.get('url');
+const titulo = safeDecode(params.get('titulo') || 'Vídeo sem título');
+
+const videoTitleEl = document.getElementById('video-title');
+const frame = document.getElementById('video-frame');
+const video = document.getElementById('video-el');
+const wrapper = document.getElementById('wrapper');
+const errorMsg = document.getElementById('error-msg');
+const toast = document.getElementById('toast');
+
+videoTitleEl.textContent = titulo;
+
+let episodio = '1';
+const matchEp = titulo.match(/Epis[óo]dio\s*(\d+)/i);
+if (matchEp) episodio = matchEp[1];
+
+// ==================== FUNÇÕES ====================
+function erro(msg) {
+    errorMsg.querySelector('h2').textContent = msg;
+    errorMsg.style.display = 'block';
+}
+
+function aviso(msg) {
+    toast.textContent = msg;
+    toast.classList.add('on');
+    setTimeout(() => toast.classList.remove('on'), 3500);
+}
+
+function fmt(seg) {
+    const h = Math.floor(seg / 3600);
+    const mi = Math.floor((seg % 3600) / 60);
+    const s = Math.floor(seg % 60);
+    return (h ? h + ':' + String(mi).padStart(2, '0') : mi) + ':' + String(s).padStart(2, '0');
+}
+
+// Envia ao servidor. A identidade vem do token (o servidor descobre o usuário), nunca de um id enviado pelo navegador.
+function enviar(corpo) {
+    if (!token || !D.API_URL) return;
+    try {
+        fetch(D.API_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            keepalive: true, // deixa o envio terminar mesmo ao fechar a página
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(Object.assign(
+                { token: token, titulo: titulo, episodio: episodio, url_acesso: location.pathname.split('/').pop() + location.search },
+                corpo
+            ))
+        });
+    } catch (e) {}
+}
+
+// ==================== MODO IFRAME (reserva / outros embeds) ====================
+// O iframe é de outro domínio: o navegador NÃO deixa ler o tempo do vídeo.
+// Então só registramos "último episódio assistido" (sem barra de progresso).
+function iniciarIframe(url) {
+    if (url.includes('drive.google.com') && url.includes('/view')) {
+        url = url.replace('/view', '/preview');
+    }
+    frame.style.display = 'block';
+    frame.src = url;
+    enviar({ action: 'salvar' });
+}
+
+// ==================== GOOGLE DRIVE -> player próprio ====================
+// O player do Drive (iframe) não dá para estilizar e bagunça o HUD no Android.
+// Tentamos tocar o arquivo no nosso <video>; se falhar, caímos no iframe do Drive.
+function idDrive(u) {
+    const m = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/) ||
+              u.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([\w-]+)/);
+    return m ? m[1] : null;
+}
+const urlDiretaDrive = (id) => 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t';
+const urlPreviewDrive = (id) => 'https://drive.google.com/file/d/' + id + '/preview';
+
+// ==================== MODO VÍDEO DIRETO (mp4/webm, ou Drive) ====================
+// O <video> é nosso: dá para ler currentTime/duration, salvar e retomar.
+function iniciarVideoDireto(url, urlReserva) {
+    frame.style.display = 'none';
+    video.style.display = 'block';
+    wrapper.classList.add('modo-video');
+    video.src = url;
+
+    let pronto = false; // só salva depois de saber de onde retomar
+    let ultimo = 0;
+    let metaOk = false;
+    let caiu = false;
+
+    const cairParaIframe = () => {
+        if (caiu) return;
+        if (!urlReserva) { erro('Não foi possível reproduzir este vídeo'); return; }
+        caiu = true;
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+        video.style.display = 'none';
+        wrapper.classList.remove('modo-video');
+        wrapper.classList.remove('show-controls');
+        iniciarIframe(urlReserva);
+    };
+
+    const salvarPos = () => {
+        if (caiu || !pronto || !(video.duration > 0)) return;
+        enviar({ action: 'salvar', posicao_s: video.currentTime, duracao_s: video.duration });
+    };
+
+    video.addEventListener('loadedmetadata', async () => {
+        metaOk = true;
+        try {
+            if (D.chamar) {
+                const r = await D.chamar({ action: 'progresso', token: token, titulo: titulo });
+                if (r && r.status === 'success' && r.posicao_s > 5 && r.posicao_s < video.duration - 15) {
+                    video.currentTime = r.posicao_s;
+                    aviso('Retomando de ' + fmt(r.posicao_s));
+                }
+            }
+        } catch (e) {}
+        pronto = true;
+        mostrarControles();
+    });
+
+    video.addEventListener('timeupdate', () => {
+        const agora = Date.now();
+        if (!video.paused && agora - ultimo > 20000) { // a cada 20 s tocando
+            ultimo = agora;
+            salvarPos();
+        }
+    });
+    video.addEventListener('pause', salvarPos);
+    video.addEventListener('ended', () => {
+        if (pronto) enviar({ action: 'salvar', posicao_s: video.duration, duracao_s: video.duration });
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) salvarPos(); });
+    window.addEventListener('pagehide', () => { salvarPos(); tela(false); });
+    video.addEventListener('error', cairParaIframe);
+    // se não carregar os metadados em 15 s (ex.: Drive pediu confirmação / limite de acessos)
+    setTimeout(() => { if (!metaOk) cairParaIframe(); }, 15000);
+
+    ligarControles();
+}
+
+// ==================== CONTROLES DO PLAYER PRÓPRIO ====================
+const elPP = document.getElementById('b-pp');
+const elSeek = document.getElementById('b-seek');
+const elTempo = document.getElementById('b-tempo');
+let arrastando = false;
+
+// mantém a tela ligada enquanto toca (usa a ponte do app, se existir)
+function tela(on) { try { if (window.Android && Android.keepScreenOn) Android.keepScreenOn(!!on); } catch (e) {} }
+
+function alternar() { if (video.paused) video.play(); else video.pause(); }
+function pular(s) { if (video.duration > 0) video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + s)); }
+
+function telaCheia() {
+    const ativo = document.fullscreenElement || document.webkitFullscreenElement;
+    if (ativo) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    const f = wrapper.requestFullscreen || wrapper.webkitRequestFullscreen;
+    if (f) {
+        const r = f.call(wrapper);
+        if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape'); } catch (e) {} }).catch(() => {});
+    } else if (video.webkitEnterFullscreen) {
+        video.webkitEnterFullscreen();
+    }
+}
+document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) { try { screen.orientation.unlock(); } catch (e) {} }
+});
+
+function ligarControles() {
+    elPP.addEventListener('click', (e) => { e.stopPropagation(); alternar(); mostrarControles(); });
+    document.getElementById('b-back10').addEventListener('click', (e) => { e.stopPropagation(); pular(-10); mostrarControles(); });
+    document.getElementById('b-fwd10').addEventListener('click', (e) => { e.stopPropagation(); pular(10); mostrarControles(); });
+    document.getElementById('b-fs').addEventListener('click', (e) => { e.stopPropagation(); telaCheia(); mostrarControles(); });
+    elSeek.addEventListener('click', (e) => e.stopPropagation());
+    elSeek.addEventListener('pointerdown', () => { arrastando = true; });
+    elSeek.addEventListener('pointerup', () => { arrastando = false; });
+    elSeek.addEventListener('input', () => {
+        if (video.duration > 0) video.currentTime = video.duration * elSeek.value / 1000;
+        mostrarControles();
+    });
+    video.addEventListener('timeupdate', () => {
+        if (!arrastando) elSeek.value = video.duration ? video.currentTime / video.duration * 1000 : 0;
+        elTempo.textContent = fmt(video.currentTime) + ' / ' + fmt(video.duration || 0);
+    });
+    video.addEventListener('play', () => { elPP.innerHTML = '&#9208;'; tela(true); mostrarControles(); });
+    video.addEventListener('pause', () => { elPP.innerHTML = '&#9654;'; tela(false); mostrarControles(); });
+    video.addEventListener('ended', () => tela(false));
+    video.addEventListener('waiting', () => aviso('Carregando...'));
+
+    // controle remoto da TV / teclado
+    document.addEventListener('keydown', (e) => {
+        if (!wrapper.classList.contains('modo-video')) return;
+        if (e.key === 'ArrowRight') { pular(10); mostrarControles(); }
+        else if (e.key === 'ArrowLeft') { pular(-10); mostrarControles(); }
+        else if (e.key === ' ' || e.key === 'MediaPlayPause') { e.preventDefault(); alternar(); }
+        else if (e.key === 'f') { telaCheia(); }
+        else { mostrarControles(); }
+    });
+}
+
+// ==================== INICIALIZAÇÃO ====================
+const link = videoUrl ? safeDecode(videoUrl).trim() : '';
+if (!link) {
+    erro('URL do vídeo não encontrada');
+} else if (!/^https:\/\//i.test(link)) {
+    // bloqueia javascript:, data: e http: (evita executar código via link malicioso)
+    erro('Link inválido: use um endereço https://');
+} else if (idDrive(link)) {
+    const id = idDrive(link);
+    iniciarVideoDireto(urlDiretaDrive(id), urlPreviewDrive(id)); // reserva: player do Drive
+} else if (/\.(mp4|webm|ogv)(\?.*)?$/i.test(link)) {
+    iniciarVideoDireto(link, null);
+} else {
+    iniciarIframe(link);
+}
+
+// ==================== CONTROLES ====================
+let timeoutControles;
+function mostrarControles() {
+    wrapper.classList.add('show-controls');
+    clearTimeout(timeoutControles);
+    // some em 3 s; se o vídeo próprio estiver pausado, os controles ficam
+    timeoutControles = setTimeout(() => {
+        if (wrapper.classList.contains('modo-video') && video.paused) return;
+        wrapper.classList.remove('show-controls');
+    }, 3000);
+}
+
+document.getElementById('back-btn').addEventListener('click', () => window.history.back());
+wrapper.addEventListener('click', (e) => {
+    if (e.target.closest('#back-btn')) return;
+    mostrarControles();
+});
+wrapper.addEventListener('mousemove', mostrarControles);
+</script>
+</body>
+</html>
