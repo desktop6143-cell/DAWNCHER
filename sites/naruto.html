@@ -183,7 +183,7 @@ configTemporadas.forEach((temp) => {
             // Link de Preview do Drive (Igual ao seu primeiro código)
             const urlVideoParaOPlayer = `https://drive.google.com/file/d/${idDrive}/preview`;
             const idUnico = `${pastaAnime}_EP${numeroEP}`;
-            const caminhoPlayer = "../player.html";
+            const caminhoPlayer = "../base/player.html";
             const tituloCompleto = `${nomeAnime} - EP ${numeroEP}`;
 
             window.location.href = `${caminhoPlayer}?id=${idUnico}&url=${encodeURIComponent(urlVideoParaOPlayer)}&titulo=${encodeURIComponent(tituloCompleto)}`;
