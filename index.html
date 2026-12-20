@@ -6,21 +6,62 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login - Fórum do DEV</title>
   <link rel="stylesheet" type="text/css" href="main.css">
+  <style>
+    /* Mensagem no lugar padrão: logo abaixo da senha */
+    .msg { display: none; margin: -10px 0 15px; font-size: 14px; text-align: center; color: #ff5370; }
+    .msg.visivel { display: block; }
+
+    /* Botão mostrar/ocultar senha (o main.css estiliza todo <button>, então sobrescrevemos) */
+    .input-group input#senha { padding-right: 40px; }
+    .input-group .toggle-senha {
+      position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+      width: 36px; height: 36px; padding: 0;
+      background: transparent; box-shadow: none; border-radius: 6px;
+      display: flex; align-items: center; justify-content: center; color: #fff;
+    }
+    .input-group .toggle-senha:focus-visible { outline: 2px solid #0ef; }
+    .toggle-senha svg { width: 22px; height: 22px; }
+    .toggle-senha .olho-fechado { display: none; }
+    .toggle-senha.ativo .olho-aberto { display: none; }
+    .toggle-senha.ativo .olho-fechado { display: block; }
+
+    /* Preenchimento automático do navegador: mantém o fundo escuro e o texto branco */
+    .input-group input:-webkit-autofill,
+    .input-group input:-webkit-autofill:hover,
+    .input-group input:-webkit-autofill:focus,
+    .input-group input:-webkit-autofill:active {
+      -webkit-text-fill-color: #fff;
+      caret-color: #fff;
+      -webkit-box-shadow: 0 0 0 1000px #000 inset;
+      box-shadow: 0 0 0 1000px #000 inset;
+      transition: background-color 9999s ease-in-out 0s;
+    }
+    .input-group input:-webkit-autofill ~ label { top: -5px; } /* título sobe, sem cobrir o campo */
+    /* Firefox e navegadores novos (regra separada de propósito) */
+    .input-group input:autofill {
+      -webkit-text-fill-color: #fff;
+      box-shadow: 0 0 0 1000px #000 inset;
+    }
+  </style>
 </head>
 <body>
   <div class="wrapper">
     <div class="form-wrapper sign-in">
-      <!-- Removi o action para o JS controlar o envio -->
       <form id="loginForm">
         <h2>Login</h2>
         <div class="input-group">
-          <input type="text" id="name" required>
+          <input type="text" id="name" required autocomplete="username">
           <label>Username</label>
         </div>
         <div class="input-group">
-          <input type="password" id="senha" required>
+          <input type="password" id="senha" required autocomplete="current-password">
           <label>Password</label>
+          <button type="button" class="toggle-senha" id="toggle-senha" aria-label="Mostrar senha" aria-pressed="false">
+            <svg class="olho-aberto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="olho-fechado" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          </button>
         </div>
+        <p id="msg" class="msg" role="alert"></p>
         <div class="remember">
           <label><input type="checkbox"> Remember me</label>
         </div>
@@ -31,55 +72,75 @@
 
 <script>
 // ==================== CONFIGURAÇÕES ====================
-const API_URL = 'https://script.google.com/macros/s/AKfycbymr8_etLrW1Du8ABJygwHuR-w4io3YPNh8wb1QURbzpr7ZnekpPoZOUBD7J3zsr4QU/exec';
-// NOME DA URL  -->   ENTRADA   <--
+const API_URL = 'https://script.google.com/macros/s/AKfycbyYaGf2kVZ6W5bovdl0KLFm8MKvEhND-5_LSVJled78RlljK04YUPXkEcsWjxSB9dc1/exec';
+
 const loginForm = document.getElementById('loginForm');
 const btnEntrar = document.getElementById('btn-entrar');
+const nomeInput = document.getElementById('name');
+const senhaInput = document.getElementById('senha');
+const toggle = document.getElementById('toggle-senha');
+const msgEl = document.getElementById('msg');
 
+// ==================== MENSAGEM ====================
+function mostrarMsg(texto) { msgEl.textContent = texto; msgEl.className = 'msg visivel'; }
+function limparMsg() { msgEl.textContent = ''; msgEl.className = 'msg'; }
+[nomeInput, senhaInput].forEach(i => i.addEventListener('input', limparMsg));
+
+// ==================== MOSTRAR / OCULTAR SENHA ====================
+toggle.addEventListener('click', () => {
+    const mostrar = senhaInput.type === 'password';
+    senhaInput.type = mostrar ? 'text' : 'password';
+    toggle.classList.toggle('ativo', mostrar);
+    toggle.setAttribute('aria-pressed', String(mostrar));
+    toggle.setAttribute('aria-label', mostrar ? 'Ocultar senha' : 'Mostrar senha');
+    senhaInput.focus();
+});
+
+// ==================== LOGIN ====================
 loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    limparMsg();
 
-    const usuario = document.getElementById('name').value.trim();
-    const senha = document.getElementById('senha').value.trim();
+    const usuario = nomeInput.value.trim();
+    const senha = senhaInput.value.trim();
 
     if (!usuario || !senha) {
-        alert("Por favor, preencha usuário e senha!");
+        mostrarMsg('Preencha usuário e senha.');
         return;
     }
 
-    btnEntrar.innerText = "Verificando...";
+    btnEntrar.textContent = 'Verificando...';
     btnEntrar.disabled = true;
 
     try {
         const response = await fetch(API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-                action: "login",
-                usuario: usuario,
-                senha: senha
-            })
+            body: JSON.stringify({ action: 'login', usuario: usuario, senha: senha })
         });
 
         const resultado = await response.json();
 
-        if (resultado.status === "success") {
+        if (resultado.status === 'success') {
             const u = resultado.usuario;
-            
             sessionStorage.setItem('logado', 'true');
             sessionStorage.setItem('idUsuario', u.id);
             sessionStorage.setItem('nomeUsuario', u.name);
-
+            if (resultado.token) sessionStorage.setItem('token', resultado.token); // sessão validada pelo servidor
             window.location.href = "base/p1.html";
-        } else {
-            alert(resultado.message || "Usuário ou senha incorretos!");
+            return;
         }
 
+        // Resposta do servidor: usuário/senha incorretos, bloqueio por tentativas etc.
+        mostrarMsg(resultado.message || 'Usuário ou senha incorretos!');
+        senhaInput.value = '';
+        senhaInput.focus();
+
     } catch (error) {
-        console.error("Erro técnico:", error);
-        alert("Erro ao conectar com o servidor. Tente novamente.");
+        console.error('Erro técnico:', error);
+        mostrarMsg('Não foi possível conectar ao servidor. Tente novamente.');
     } finally {
-        btnEntrar.innerText = "Login";
+        btnEntrar.textContent = 'Login';
         btnEntrar.disabled = false;
     }
 });
