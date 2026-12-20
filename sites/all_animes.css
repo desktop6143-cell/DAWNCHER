@@ -12,6 +12,9 @@
     --glass: rgba(255, 255, 255, 0.05);
     --text-main: #ffffff;
     --text-dim: #b3b3b3;
+    --borda-cor: rgba(255, 255, 255, 0.1);
+    --raio: 20px;
+    --fundo-img: url('../pngs/png5.jpg'); /* troque pelo seu fundo */
 }
 
 /* --- 2. CORPO E FUNDO --- */
@@ -19,7 +22,7 @@ body {
     width: 100%;
     min-height: 100vh;
     background-color: #000;
-    background-image: linear-gradient(to bottom, rgba(0,0,0,0.6), #000), url('../pngs/seu-fundo.jpg');
+    background-image: linear-gradient(to bottom, rgba(0,0,0,0.6), #000), var(--fundo-img);
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
@@ -40,8 +43,8 @@ body {
     max-width: 1100px;
     background: var(--bg-dark);
     padding: 40px;
-    border-radius: 20px;
-    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: var(--raio);
+    border: 1px solid var(--borda-cor);
     margin-bottom: 30px;
     backdrop-filter: blur(10px);
 }
@@ -90,9 +93,9 @@ body {
     background: var(--glass);
     color: var(--text-dim);
     padding: 6px 15px;
-    border-radius: 20px;
+    border-radius: var(--raio);
     font-size: 0.85rem;
-    border: 1px solid rgba(255,255,255,0.1);
+    border: 1px solid var(--borda-cor);
 }
 
 .sinopse {
@@ -108,8 +111,8 @@ body {
     max-width: 1100px;
     background: var(--bg-dark);
     padding: 30px;
-    border-radius: 20px;
-    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: var(--raio);
+    border: 1px solid var(--borda-cor);
 }
 
 .temporada-btn {
@@ -143,7 +146,7 @@ body {
 
 .ep-card:hover {
     background: rgba(255, 255, 255, 0.05);
-    padding-left: 20px;
+    transform: translateX(5px);
 }
 
 .ep-thumb {
@@ -159,7 +162,7 @@ body {
     background-size: cover;
     background-position: center;
     flex-shrink: 0; /* Impede a imagem de encolher */
-    border: 1px solid rgba(255,255,255,0.1);
+    border: 1px solid var(--borda-cor);
 }
 
 .ep-card p {
@@ -198,3 +201,30 @@ body {
         height: 60px;
     }
 }
+
+
+/* --- 6. ACRÉSCIMOS --- */
+a.ep-card { color: inherit; text-decoration: none; }
+.ep-card:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; background: rgba(255,255,255,0.05); } /* controle remoto da TV */
+.ep-card.indisponivel { opacity: 0.45; cursor: default; }
+.ep-card.indisponivel:hover { background: transparent; transform: none; }
+.ep-tag { margin-left: auto; font-size: 0.8rem; color: var(--text-dim); }
+
+/* miniatura com texto reserva quando a imagem não existe */
+.ep-thumb { position: relative; overflow: hidden; }
+.ep-thumb .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-dim); }
+.ep-thumb img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* título da temporada */
+.temporada-linha { width: 100%; margin: 35px 0 15px; }
+.temporada-linha .temporada-btn { cursor: default; margin-bottom: 0; }
+.temporada-linha .temporada-btn:hover { filter: none; transform: none; }
+
+/* --- 7. TEMA PIXEL (opcional, para depois): ative com <body class="tema-pixel"> --- */
+body.tema-pixel { --raio: 0px; --borda-cor: #ffffff; --primary: #00e5a0; image-rendering: pixelated; }
+body.tema-pixel, body.tema-pixel * { font-family: 'Courier New', monospace; }
+body.tema-pixel .anime-header,
+body.tema-pixel .episodios-container,
+body.tema-pixel .poster,
+body.tema-pixel .ep-thumb { border-radius: 0; box-shadow: 4px 4px 0 #000, 0 0 0 2px #fff; }
+body.tema-pixel .temporada-btn { border-radius: 0; }
