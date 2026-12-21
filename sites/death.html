@@ -21,57 +21,14 @@
 <div id="lista-episodios" class="container-cards">
     <!-- O JavaScript vai preencher aqui automaticamente -->
 </div>
-    <script>
-        const container = document.getElementById('lista-episodios');
-        const pastaThumb = "death"; // Nome da pasta das suas miniaturas
-        const nomeAnime = "Death March kara Hajimaru Isekai Kyousoukyoku";
-
-     const idsGoogleDrive = {
-12: "1BUsiNMPSPO9mSEDnUzmiUdKyAJVOs1SW",
-11: "1TE9J8K9mImw7c3CxixzxJarAY_9kyLt7",
-10: "13ghfF_H--PzQFfKxR11rznpQKRoez7Fs",
-9: "1Zvdd486TvotIkFSqBa98ya4Rj-4oGS3V",
-8: "1NvFLrfSv7Us0GTeMTIY_9-yw28It0fz6",
-7: "1r0mx87eBTBplPU1qj04Afqb2nJcfExSg",
-6: "1NgIK1JqlTfRkH13a_Oud3xd-nFTVku7R",
-5: "1ctbqd4zRhik4aF7DiRHb1KPYRdPpWKRW",
-4: "10IYBCRLkKEL7t7fXbDX_bXFkMEyRt6Bt",
-3: "1f3Uqs7xuLZ1WPj5YXtns1BwmSxJ5BgOs",
-2: "1RXrS8jFerzuIcMYyvqXRwB4mamB4Zn-e",
-1: "1-pO1CuDcjoqL-TjQzHp65CLmifwp43JV"
-     };
- 
-        const totalepisodios = 12;
-
-        for (let i = 1; i <= totalepisodios; i++) {
-            const div = document.createElement('div');
-            div.className = 'ep-card';
-            
-            div.onclick = () => {
-                const idDrive = idsGoogleDrive[i];
-                
-                if (!idDrive || idDrive === "ID_AQUI") {
-                    alert("Este episódio ainda não está disponível!");
-                    return;
-                }
-
-                // Link de Preview do Drive (Funciona com o <iframe> do seu player)
-                const urlVideoParaOPlayer = `https://drive.google.com/file/d/${idDrive}/preview`;
-                const idUnico = `Death March kara Hajimaru Isekai Kyousoukyoku{i}`;
-                const caminhoPlayer = "../player.html";
-                const nomeepisodio = `${nomeAnime} - Episódio ${i}`;
-
-                window.location.href = `${caminhoPlayer}?id=${idUnico}&url=${encodeURIComponent(urlVideoParaOPlayer)}&titulo=${encodeURIComponent(nomeepisodio)}`;
-            };
-
-            // Estrutura interna do card para combinar com o CSS
-            div.innerHTML = `
-                <div class="ep-thumb" style="background-image: url('../pngs/minicap/${pastaThumb}/ep${i}.jpg');">
-                    <!-- Se a imagem falhar, o número aparece no centro -->
-                </div>
-                <p>Episódio ${i}</p>
-            `;
-
-            container.appendChild(div);
-        }
+ <script>
+        // >>> Só esta parte muda de um anime para outro <<<
+        window.ANIME = {
+            nome: 'Death march',
+            pasta: 'Death march',
+            thumb: 'death',
+            player: '../base/player.html',
+            urlPlanilha: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQH9rb94XaBOik8IKhGLc1G6LjUbA2oA1n3kH--awvx3TKKdpM32ROk4y4agPLFoit_-dnl4gsneKHs/pub?gid=498697128&single=true&output=csv'
+        };
     </script>
+    <script src="anime.js"></script>
